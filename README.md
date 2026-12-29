@@ -43,11 +43,12 @@ To compile Smie, put this folder beside it, with the name `SA_Toolkit2`, or say 
 
 The code still has places for more than this: Windows, Wayland, VST2, VST3, LV2, LADSPA, DSSI, standalone programs, and some debug tools. The files for them aren't here, so if you turn one of them on, the compiler says "No such file".
 
+The processor for synths, `sat_voice_processor.h`, isn't brought over yet either. It gives each voice its own queue of events, so notes, and modulation for a single note, reach only the voices they are meant for. It also tells the host when a note has ended (`CLAP_EVENT_NOTE_END`), and can run the voices in a thread pool, the host's or its own. Until it is here, an instrument has to do these things itself, in `noteOnEvent`, `paramModEvent` and the others in `SAT_Processor`.
+
+An instrument calls `registerDefaultSynthExtensions()`, which adds note ports to what `registerDefaultExtensions()` has.
+
 ## Known problems
 
-- An instrument should call `registerDefaultSynthExtensions()`. `registerDefaultExtensions()` leaves out note ports
-- Modulation for one note is used for all of them (`processParamModEvent` in `sat_plugin.h`)
-- Nothing sends `CLAP_EVENT_NOTE_END`
 - The keyboard: only simple characters, and a widget isn't told which character was typed. Keys with AltGr don't work
 
 ## License
