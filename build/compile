@@ -1,0 +1,89 @@
+#!/bin/bash
+
+#----------------------------------------------------------------------
+#
+# compiles one .cpp file to a clap plugin
+#
+#   ./compile                                       plugins/test/gain.cpp -> bin/gain.clap
+#   ./compile -i ../plugins/test/gain.cpp -o ../bin/gain.clap -d
+#
+#----------------------------------------------------------------------
+
+# paths on the command line are relative to where you are, the default ones to this file
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+CC="${CXX:-g++}"
+INPUT="$ROOT/plugins/test/gain.cpp"
+OUTPUT=""
+GUI="X11"
+DEBUG=false
+VERBOSE=false
+ADDITIONAL=""
+
+function print_help_and_exit {
+  echo "usage: ./compile <options>"
+  echo "  -i <path>   input file name/path (default: plugins/test/gain.cpp)"
+  echo "  -o <path>   output file name/path (default: bin/<input>.clap)"
+  echo "  -g <type>   gui (nogui,x11)"
+  echo "  -d          debug mode (else release)"
+  echo "  -v          verbose"
+  echo "  -a <flags>  additional flags (in quotes)"
+  echo "  -h, -?      this help"
+  exit 1
+}
+
+while getopts i:o:g:dva:h? arg
+do
+  case $arg in
+    i)    INPUT=$OPTARG;;
+    o)    OUTPUT=$OPTARG;;
+    g)    GUI=${OPTARG^^};;
+    d)    DEBUG=true;;
+    v)    VERBOSE=true;;
+    a)    ADDITIONAL=$OPTARG;;
+    h|?)  print_help_and_exit;;
+  esac
+done
+
+if [ "$OUTPUT" = "" ]; then
+  mkdir -p "$ROOT/bin"
+  OUTPUT="$ROOT/bin/$(basename "$INPUT" .cpp).clap"
+fi
+
+#------------------------------
+
+FLAGS="-std=gnu++17 -fno-exceptions -pthread -shared -fPIC"
+FLAGS+=" -Wall -Wno-unknown-pragmas -Wno-unused-parameter -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-narrowing"
+FLAGS+=" -Wl,--as-needed"
+FLAGS+=" -DSAT_PLUGIN_CLAP -DSAT_LIBRARY"
+
+LIB="-lm -ldl -lrt"
+
+case $GUI in
+  "NOGUI")
+    FLAGS+=" -DSAT_NO_GUI"
+    ;;
+  "X11")
+    FLAGS+=" -DSAT_GUI_X11"
+    LIB+=" -lX11 -lX11-xcb -lxcb -lxcb-util -lxcb-image -lxcb-cursor -lxcb-keysyms -lxkbcommon -lGL -lGLX"
+    ;;
+  *)
+    echo "unknown gui: $GUI"
+    exit 1
+    ;;
+esac
+
+if $DEBUG; then
+  FLAGS+=" -DSAT_DEBUG -g -rdynamic"
+else
+  FLAGS+=" -DNDEBUG -O3 -ffast-math -s"
+fi
+
+#------------------------------
+
+if $VERBOSE; then
+  echo $CC "$INPUT" -o "$OUTPUT" $FLAGS -I"$ROOT/src" $LIB $ADDITIONAL
+fi
+
+$CC "$INPUT" -o "$OUTPUT" $FLAGS -I"$ROOT/src" $LIB $ADDITIONAL && echo "built $OUTPUT"
